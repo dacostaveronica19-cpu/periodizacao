@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>História e Cronologia - Sistema de Aprendizagem</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; color: #0f172a; }
+        .progress-bar { transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .step-content { animation: slideUp 0.4s ease-out; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .btn-option { transition: all 0.2s; border: 2px solid #e2e8f0; position: relative; overflow: hidden; }
+        .btn-option:hover { border-color: #2563eb; background-color: #f8fafc; transform: scale(1.01); }
+        .selected-correct { border-color: #059669 !important; background-color: #ecfdf5 !important; color: #065f46 !important; }
+        .selected-wrong { border-color: #dc2626 !important; background-color: #fef2f2 !important; color: #991b1b !important; }
+        .roman-token { background: #fff; border: 2px solid #cbd5e1; border-radius: 16px; min-width: 80px; text-align: center; padding: 1rem; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header Tecnocrático -->
+    <header class="bg-slate-900 text-white border-b-4 border-blue-600 sticky top-0 z-50">
+        <div class="max-w-5xl mx-auto p-4 flex justify-between items-center">
+            <div class="flex items-center gap-4">
+                <div class="bg-blue-600 p-2 rounded-xl shadow-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M8 7h6"/><path d="M8 11h8"/></svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-black uppercase tracking-tight leading-none">Módulo de Cronologia</h1>
+                    <span class="text-[10px] text-blue-400 font-bold tracking-[0.2em]">SISTEMA EDUCACIONAL ADULTO</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="w-32 md:w-64 bg-slate-800 h-4 rounded-full border border-slate-700 p-0.5 shadow-inner">
+                    <div id="progressBar" class="progress-bar bg-gradient-to-r from-blue-600 to-blue-400 h-full rounded-full" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Área de Conteúdo -->
+    <main class="flex-grow flex flex-col items-center p-4 md:p-10">
+        <div id="contentArea" class="max-w-4xl w-full bg-white rounded-[2rem] shadow-2xl border border-slate-200 p-8 md:p-16 min-h-[600px] flex flex-col step-content">
+            <!-- Injetado por JS -->
+        </div>
+    </main>
+
+    <!-- Barra de Navegação e Acessibilidade -->
+    <footer class="bg-white border-t-2 border-slate-200 p-4 sticky bottom-0 z-40">
+        <div class="max-w-4xl mx-auto flex flex-col md:flex-row gap-4">
+            <div class="flex gap-2 w-full md:w-1/4">
+                <button id="prevBtn" onclick="prevStep()" class="flex-1 py-4 bg-slate-100 text-slate-700 rounded-2xl font-black hover:bg-slate-200 disabled:opacity-30 transition-all uppercase text-sm">Anterior</button>
+            </div>
+            
+            <button id="speakBtn" onclick="speakCurrent()" class="flex-grow py-4 bg-blue-700 hover:bg-blue-800 text-white rounded-2xl font-black flex justify-center items-center gap-3 shadow-xl shadow-blue-200 active:scale-95 transition-all uppercase tracking-widest">
+                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                Ouvir Texto
+            </button>
+
+            <button id="nextBtn" onclick="nextStep()" class="w-full md:w-1/4 py-4 bg-slate-900 text-white rounded-2xl font-black hover:bg-black transition-all uppercase text-sm tracking-widest">Próximo</button>
+        </div>
+    </footer>
+
+    <!-- Overlay de Feedback -->
+    <div id="feedbackOverlay" class="fixed inset-0 bg-slate-900/95 hidden items-center justify-center p-4 z-[100] backdrop-blur-xl">
+        <div class="bg-white p-12 rounded-[3rem] max-w-md w-full text-center shadow-inner">
+            <div id="feedbackIcon" class="mb-8 flex justify-center"></div>
+            <p id="feedbackText" class="text-2xl font-black text-slate-800 mb-10 leading-tight"></p>
+            <button onclick="closeFeedback()" class="w-full py-5 bg-blue-700 text-white rounded-2xl font-black hover:bg-blue-800 tracking-widest">PROSSEGUIR</button>
+        </div>
+    </div>
+
+    <script>
+        let currentStep = 0;
+        const synth = window.speechSynthesis;
+        let speech = new SpeechSynthesisUtterance();
+        speech.lang = 'pt-BR';
+        speech.rate = 0.9;
+
+        const steps = [
+            // PARTE 1: FONTES HISTÓRICAS (7 telas: 2 info + 5 desafios)
+            {
+                title: "A Ciência do Passado",
+                text: "História não é opinião; é uma ciência baseada em provas chamadas FONTES HISTÓRICAS. Tudo o que o ser humano produz — de uma ferramenta de pedra a um post na internet — serve como evidência para entender o passado.",
+                type: "info-icon",
+                icon: `<svg class="w-48 h-48 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 1 1-7.6-11.2M21 11.5c0 4.69-3.81 8.5-8.5 8.5s-8.5-3.81-8.5-8.5 3.81-8.5 8.5-8.5a8.47 8.47 0 0 1 5.3 1.9M21 11.5h-5.5m0 0a1.5 1.5 0 1 0-3 0 1.5 1.5 0 0 0 3 0Z"/></svg>`
+            },
+            {
+                title: "Classificação das Provas",
+                text: "As fontes são divididas em 4 grupos lógicos: MATERIAIS (objetos físicos), ESCRITAS (textos), VISUAIS (imagens) e ORAIS (sons e memórias faladas).",
+                type: "grid-categories",
+                items: [
+                    { t: "Materiais", d: "Roupas, Prédios", i: "🏺" },
+                    { t: "Escritas", d: "Leis, Cartas", i: "📜" },
+                    { t: "Visuais", d: "Fotos, Pinturas", i: "🖼️" },
+                    { t: "Orais", d: "Depoimentos", i: "🗣️" }
+                ]
+            },
+            {
+                title: "Desafio 1: Fonte Material",
+                text: "Qual destes itens é uma fonte MATERIAL (um objeto sólido e físico)?",
+                type: "quiz",
+                options: [
+                    { l: "Uma Moeda Antiga", c: true },
+                    { l: "Uma História de Terror", c: false },
+                    { l: "Uma Mensagem de Texto", c: false }
+                ]
+            },
+            {
+                title: "Desafio 2: Fonte Escrita",
+                text: "Uma certidão de nascimento de 1950 é classificada como:",
+                type: "quiz",
+                options: [
+                    { l: "Fonte Visual", c: false },
+                    { l: "Fonte Escrita", c: true },
+                    { l: "Fonte Oral", c: false }
+                ]
+            },
+            {
+                title: "Desafio 3: Fonte Oral",
+                text: "A gravação de uma entrevista com um ex-combatente da guerra é uma:",
+                type: "quiz",
+                options: [
+                    { l: "Fonte Material", c: false },
+                    { l: "Fonte Visual", c: false },
+                    { l: "Fonte Oral", c: true }
+                ]
+            },
+            {
+                title: "Desafio 4: Fonte Visual",
+                text: "Um mapa desenhado à mão no século 16 é considerado:",
+                type: "quiz",
+                options: [
+                    { l: "Fonte Visual", c: true },
+                    { l: "Fonte Oral", c: false },
+                    { l: "Fonte Material", c: false }
+                ]
+            },
+            {
+                title: "Desafio 5: Validação",
+                text: "O que NÃO pode ser usado sozinho como fonte histórica?",
+                type: "quiz",
+                options: [
+                    { l: "Uma árvore em uma floresta intocada", c: true },
+                    { l: "Um sapato velho encontrado em uma ruína", c: false },
+                    { l: "Um boato contado na rua", c: false }
+                ]
+            },
+
+            // PARTE 2: A MATEMÁTICA DOS SÉCULOS (7 telas: 2 info + 5 desafios)
+            {
+                title: "A Lógica das Centenas",
+                text: "Um século é um bloco de 100 anos. Imagine que o tempo é uma estrada com marcos a cada 100km. O Século 1 vai do km 1 ao km 100. O Século 2 começa no km 101.",
+                type: "info-icon",
+                icon: `<svg class="w-48 h-48 text-blue-800" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 10h18M3 14h18M7 10v4M11 10v4M15 10v4M19 10v4M3 6h18a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/></svg>`
+            },
+            {
+                title: "As Duas Regras de Cálculo",
+                text: "REGRA 1: Se o ano termina em 00, o século são os números que sobraram ao tirar os zeros. Ex: 1900 = 19. REGRA 2: Se o ano termina em qualquer outro número, tire os dois últimos e SOME +1 ao que sobrou. Ex: 1901 -> sobra 19 + 1 = 20.",
+                type: "logic-table",
+                rows: [
+                    { a: "1500", l: "Corta os zeros", r: "15" },
+                    { a: "1501", l: "15 + 1", r: "16" },
+                    { a: "500", l: "Corta os zeros", r: "5" },
+                    { a: "2024", l: "20 + 1", r: "21" }
+                ]
+            },
+            {
+                title: "Desafio 6: Ano 1700",
+                text: "Seguindo a Regra 1 (termina em 00), qual o século do ano 1700?",
+                type: "quiz",
+                options: [
+                    { l: "Século 16", c: false },
+                    { l: "Século 17", c: true },
+                    { l: "Século 18", c: false }
+                ]
+            },
+            {
+                title: "Desafio 7: Ano 1789",
+                text: "O ano 1789 NÃO termina em 00. Aplicando (17 + 1), qual o século?",
+                type: "quiz",
+                options: [
+                    { l: "Século 17", c: false },
+                    { l: "Século 18", c: true },
+                    { l: "Século 19", c: false }
+                ]
+            },
+            {
+                title: "Desafio 8: Ano 2000",
+                text: "Cuidado: o ano 2000 termina em 00. Qual o século?",
+                type: "quiz",
+                options: [
+                    { l: "Século 19", c: false },
+                    { l: "Século 20", c: true },
+                    { l: "Século 21", c: false }
+                ]
+            },
+            {
+                title: "Desafio 9: Ano 800",
+                text: "O ano 800 termina em 00. Qual o século?",
+                type: "quiz",
+                options: [
+                    { l: "Século 8", c: true },
+                    { l: "Século 9", c: false }
+                ]
+            },
+            {
+                title: "Desafio 10: O Século I",
+                text: "O ano 50 pertence a qual século? (Dica: ele ainda não completou a primeira centena).",
+                type: "quiz",
+                options: [
+                    { l: "Século 0", c: false },
+                    { l: "Século 1", c: true }
+                ]
+            },
+
+            // PARTE 3: ALGARISMOS ROMANOS (7 telas: 2 info + 5 desafios)
+            {
+                title: "A Escrita de Poder",
+                text: "Em História, séculos são sempre em algarismos romanos. I = 1 | V = 5 | X = 10. Você nunca repete a mesma letra mais de 3 vezes seguidas.",
+                type: "roman-grid",
+                tokens: [
+                    { r: "I", v: "1" }, { r: "V", v: "5" }, { r: "X", v: "10" }
+                ]
+            },
+            {
+                title: "A Regra da Posição",
+                text: "1) Se a letra MENOR está na DIREITA, você SOMA. (VI = 5+1 = 6). 2) Se a letra MENOR está na ESQUERDA, você SUBTRAI. (IV = 5-1 = 4). Essa lógica evita repetir letras 4 vezes.",
+                type: "roman-logic-viz",
+                examples: [
+                    { r: "IV", o: "5 - 1", v: "4" },
+                    { r: "VI", o: "5 + 1", v: "6" },
+                    { r: "IX", o: "10 - 1", v: "9" },
+                    { r: "XI", o: "10 + 1", v: "11" }
+                ]
+            },
+            {
+                title: "Desafio 11: Número 4",
+                text: "Como se escreve o século 4 sem repetir a letra I quatro vezes?",
+                type: "quiz",
+                options: [
+                    { l: "IIII", c: false },
+                    { l: "IV", c: true },
+                    { l: "VI", c: false }
+                ]
+            },
+            {
+                title: "Desafio 12: Número 8",
+                text: "Como se escreve o século 8? (Dica: 5 + 1 + 1 + 1)",
+                type: "quiz",
+                options: [
+                    { l: "VIII", c: true },
+                    { l: "IIIV", c: false },
+                    { l: "XVIII", c: false }
+                ]
+            },
+            {
+                title: "Desafio 13: Número 9",
+                text: "Como se escreve o século 9? (Dica: 1 subtraído de 10)",
+                type: "quiz",
+                options: [
+                    { l: "VIIII", c: false },
+                    { l: "IX", c: true },
+                    { l: "XI", c: false }
+                ]
+            },
+            {
+                title: "Desafio 14: Século XIX",
+                text: "Qual o valor do século XIX? (Dica: 10 + 9)",
+                type: "quiz",
+                options: [
+                    { l: "Século 19", c: true },
+                    { l: "Século 21", c: false },
+                    { l: "Século 11", c: false }
+                ]
+            },
+            {
+                title: "Desafio 15: Século XXI",
+                text: "Como escrevemos o nosso século atual (Século 21)?",
+                type: "quiz",
+                options: [
+                    { l: "XIX", c: false },
+                    { l: "XXI", c: true },
+                    { l: "VXI", c: false }
+                ]
+            },
+
+            // PARTE 4: A.C. E D.C. (7 telas: 2 info + 5 desafios)
+            {
+                title: "O Marco Zero",
+                text: "Nosso calendário usa o nascimento de Cristo como o ponto central (Ano 1). Antes de Cristo (A.C.), os anos contam de trás para frente. Depois de Cristo (D.C.), contam normalmente para frente.",
+                type: "timeline-svg"
+            },
+            {
+                title: "A Regressão do Tempo",
+                text: "No período A.C., quanto maior o número, mais antigo ele é. 500 A.C. aconteceu MUITO ANTES de 100 A.C. É como uma contagem regressiva para o nascimento de Cristo.",
+                type: "info-icon",
+                icon: `<svg class="w-48 h-48 text-red-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 8v4l3 3M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>`
+            },
+            {
+                title: "Desafio 16: Antiguidade Máxima",
+                text: "Qual destes anos é o MAIS ANTIGO (o que aconteceu primeiro)?",
+                type: "quiz",
+                options: [
+                    { l: "100 A.C.", c: false },
+                    { l: "1000 A.C.", c: true },
+                    { l: "Ano 1 D.C.", c: false }
+                ]
+            },
+            {
+                title: "Desafio 17: Proximidade",
+                text: "O ano 10 A.C. está mais próximo do ano 1 D.C. do que o ano 500 A.C.?",
+                type: "quiz",
+                options: [
+                    { l: "Sim, está mais perto", c: true },
+                    { l: "Não, está mais longe", c: false }
+                ]
+            },
+            {
+                title: "Desafio 18: Comparação",
+                text: "Quem viveu primeiro: um faraó no ano 1300 A.C. ou um rei no ano 1300 D.C.?",
+                type: "quiz",
+                options: [
+                    { l: "O Faraó (1300 A.C.)", c: true },
+                    { l: "O Rei (1300 D.C.)", c: false }
+                ]
+            },
+            {
+                title: "Desafio 19: Ordem Linear",
+                text: "Qual é a ordem correta do mais antigo para o mais recente?",
+                type: "quiz",
+                options: [
+                    { l: "500 AC -> 1 AC -> 500 DC", c: true },
+                    { l: "500 DC -> 1 AC -> 500 AC", c: false },
+                    { l: "1 AC -> 500 AC -> 500 DC", c: false }
+                ]
+            },
+            {
+                title: "Desafio 20: Século A.C.",
+                text: "A regra de cálculo de século (Ano+1) também vale para anos A.C. Qual o século do ano 450 A.C.?",
+                type: "quiz",
+                options: [
+                    { l: "Século 4 A.C.", c: false },
+                    { l: "Século 5 A.C.", c: true }
+                ]
+            }
+        ];
+
+        function renderStep() {
+            const step = steps[currentStep];
+            const area = document.getElementById('contentArea');
+            const prog = ((currentStep + 1) / steps.length) * 100;
+            document.getElementById('progressBar').style.width = `${prog}%`;
+
+            document.getElementById('prevBtn').disabled = currentStep === 0;
+            document.getElementById('nextBtn').innerText = currentStep === steps.length - 1 ? "FINALIZAR" : "PRÓXIMO";
+
+            let html = `<h2 class="text-4xl font-black text-slate-900 mb-6 tracking-tighter uppercase border-l-8 border-blue-600 pl-6">${step.title}</h2>`;
+            html += `<p class="text-2xl text-slate-600 mb-12 leading-snug font-medium">${step.text}</p>`;
+
+            switch(step.type) {
+                case "info-icon":
+                    html += `<div class="flex-grow flex items-center justify-center p-8 bg-slate-50 rounded-[2.5rem] border-2 border-dashed border-slate-200">${step.icon}</div>`;
+                    break;
+                case "grid-categories":
+                    html += `<div class="grid grid-cols-1 md:grid-cols-2 gap-6">`;
+                    step.items.forEach(i => {
+                        html += `<div class="p-8 bg-white border-2 border-slate-100 rounded-3xl shadow-sm flex items-center gap-6">
+                                    <span class="text-6xl">${i.i}</span>
+                                    <div>
+                                        <div class="text-2xl font-black text-blue-900">${i.t}</div>
+                                        <div class="text-slate-500 font-bold">${i.d}</div>
+                                    </div>
+                                 </div>`;
+                    });
+                    html += `</div>`;
+                    break;
+                case "quiz":
+                    html += `<div class="space-y-4">`;
+                    step.options.forEach(opt => {
+                        html += `<button onclick="handleAnswer(this, ${opt.c})" class="btn-option w-full p-8 rounded-3xl text-left text-2xl font-black text-slate-700 flex justify-between items-center group">
+                                    ${opt.l}
+                                    <div class="w-10 h-10 rounded-full border-4 border-slate-200 group-hover:border-blue-500 transition-colors"></div>
+                                 </button>`;
+                    });
+                    html += `</div>`;
+                    break;
+                case "logic-table":
+                    html += `<div class="overflow-hidden border-4 border-slate-900 rounded-[2rem] shadow-2xl">
+                                <table class="w-full text-center">
+                                    <thead class="bg-slate-900 text-white">
+                                        <tr><th class="p-5 text-lg uppercase tracking-widest">ANO</th><th class="p-5 text-lg uppercase tracking-widest">LÓGICA</th><th class="p-5 text-lg uppercase tracking-widest">SÉCULO</th></tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-200 text-2xl font-black">
+                                        ${step.rows.map(r => `<tr class="hover:bg-blue-50 transition-colors"><td class="p-6 text-blue-600 font-mono">${r.a}</td><td class="p-6 text-slate-400 text-sm font-bold uppercase">${r.l}</td><td class="p-6 text-slate-900 font-serif">${r.r}</td></tr>`).join('')}
+                                    </tbody>
+                                </table>
+                             </div>`;
+                    break;
+                case "roman-grid":
+                    html += `<div class="flex flex-wrap justify-center gap-6">`;
+                    step.tokens.forEach(t => {
+                        html += `<div class="roman-token w-32 shadow-xl">
+                                    <div class="text-5xl font-black text-blue-700 mb-2">${t.r}</div>
+                                    <div class="text-xs font-bold text-slate-400 uppercase tracking-widest">VALOR</div>
+                                    <div class="text-3xl font-black">${t.v}</div>
+                                 </div>`;
+                    });
+                    html += `</div>`;
+                    break;
+                case "roman-logic-viz":
+                    html += `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">`;
+                    step.examples.forEach(e => {
+                        html += `<div class="p-6 bg-slate-900 text-white rounded-3xl flex justify-between items-center">
+                                    <span class="text-4xl font-serif text-blue-400">${e.r}</span>
+                                    <span class="text-slate-500 font-mono">${e.o}</span>
+                                    <span class="text-3xl font-black">= ${e.v}</span>
+                                 </div>`;
+                    });
+                    html += `</div>`;
+                    break;
+                case "timeline-svg":
+                    html += `<div class="bg-slate-50 p-10 rounded-[3rem] border-4 border-slate-200">
+                                <div class="relative h-32 flex items-center">
+                                    <div class="absolute w-full h-2 bg-slate-300 rounded-full"></div>
+                                    <div class="absolute left-1/2 -translate-x-1/2 w-6 h-16 bg-blue-600 rounded-full flex flex-col items-center">
+                                        <div class="mt-20 font-black text-blue-700 whitespace-nowrap text-xl">ANO 1</div>
+                                        <div class="text-[10px] font-black uppercase text-slate-400">Ponto de Divisão</div>
+                                    </div>
+                                    <div class="flex justify-between w-full px-4 relative">
+                                        <div class="text-center"><div class="w-1.5 h-10 bg-red-400 mx-auto rounded-full"></div><div class="text-xs font-black text-red-500 mt-2">A.C.</div></div>
+                                        <div class="text-center opacity-30"><div class="w-1.5 h-10 bg-slate-400 mx-auto rounded-full"></div></div>
+                                        <div class="w-6"></div>
+                                        <div class="text-center opacity-30"><div class="w-1.5 h-10 bg-slate-400 mx-auto rounded-full"></div></div>
+                                        <div class="text-center"><div class="w-1.5 h-10 bg-emerald-400 mx-auto rounded-full"></div><div class="text-xs font-black text-emerald-500 mt-2">D.C.</div></div>
+                                    </div>
+                                </div>
+                                <div class="flex justify-between mt-16 px-6 font-black text-sm italic uppercase tracking-tighter">
+                                    <span class="text-red-600">← Antiguidade Máxima</span>
+                                    <span class="text-emerald-600">Futuro Próximo →</span>
+                                </div>
+                             </div>`;
+                    break;
+            }
+
+            area.innerHTML = html;
+            stopSpeech();
+        }
+
+        function handleAnswer(btn, correct) {
+            const all = document.querySelectorAll('.btn-option');
+            all.forEach(b => b.disabled = true);
+
+            if (correct) {
+                btn.classList.add('selected-correct');
+                playTone(900, 0.1);
+                showFeedback(true, "Lógica Irrepreensível. Avançando módulos.");
+            } else {
+                btn.classList.add('selected-wrong');
+                playTone(200, 0.3);
+                showFeedback(false, "Inconsistência Detectada. Releia a regra lógica antes de tentar novamente.");
+            }
+        }
+
+        function showFeedback(ok, msg) {
+            const over = document.getElementById('feedbackOverlay');
+            over.style.display = 'flex';
+            document.getElementById('feedbackText').innerText = msg;
+            
+            const icon = document.getElementById('feedbackIcon');
+            icon.innerHTML = ok ? 
+                `<div class="w-32 h-32 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center shadow-inner">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </div>` : 
+                `<div class="w-32 h-32 bg-red-100 text-red-600 rounded-full flex items-center justify-center shadow-inner">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </div>`;
+            
+            speakText(msg);
+        }
+
+        function closeFeedback() {
+            document.getElementById('feedbackOverlay').style.display = 'none';
+        }
+
+        function nextStep() {
+            if (currentStep < steps.length - 1) {
+                currentStep++;
+                renderStep();
+                window.scrollTo(0,0);
+            } else {
+                showFeedback(true, "Ciclo de Aprendizagem Concluído. Domínio Total da Cronologia Histórica.");
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 0) {
+                currentStep--;
+                renderStep();
+                window.scrollTo(0,0);
+            }
+        }
+
+        function speakCurrent() {
+            const step = steps[currentStep];
+            speakText(`${step.title}. ${step.text}`);
+        }
+
+        function speakText(txt) {
+            synth.cancel();
+            speech.text = txt;
+            synth.speak(speech);
+        }
+
+        function stopSpeech() { synth.cancel(); }
+
+        function playTone(f, d) {
+            try {
+                const c = new (window.AudioContext || window.webkitAudioContext)();
+                const o = c.createOscillator();
+                const g = c.createGain();
+                o.frequency.value = f;
+                o.connect(g);
+                g.connect(c.destination);
+                g.gain.value = 0.05;
+                o.start();
+                o.stop(c.currentTime + d);
+            } catch(e) {}
+        }
+
+        window.onload = renderStep;
+    </script>
+</body>
+</html>
